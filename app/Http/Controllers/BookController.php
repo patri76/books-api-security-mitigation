@@ -11,6 +11,7 @@ class BookController extends Controller
     public function index()
     {
         $books = Book::all();
+
         return response()->json([
             'data' => $books,
             'links' => [
@@ -33,14 +34,14 @@ class BookController extends Controller
         }
 
         // SECURE
-        // $user = $book->user()->first();
+        $user = $book->user()->first();
 
-        // $userFiltered['name'] = $user->name;
-        // $userFiltered['email'] = $user->email;
+        $userFiltered['name'] = $user->name;
+        $userFiltered['email'] = $user->email;
 
         return response()->json([
             'data' => $book,
-            //'user' => $userFiltered,
+            'user' => $userFiltered,
             'links' => [
                 'self' => [
                     'href' => url("/api/books/{$id}"),
@@ -66,7 +67,18 @@ class BookController extends Controller
     {
         // UNSECURE
         // Missing Validation
-        $book = Book::create($request->all());
+        // $book = Book::create($request->all());
+
+        // SECURE
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'author' => 'required|string|max:255',
+            'description' => 'nullable|string|max:2000',
+        ]);
+
+        $validated['user_id'] = Auth::id();
+
+        $book = Book::create($validated);
 
         return response()->json([
             'data' => $book,
@@ -100,17 +112,27 @@ class BookController extends Controller
         }
 
         // SECURE
-        // if(!$user = Auth::user()){
-        //     return response()->json(['error' => 'Not autorised'], 401);
-        // }
-        // if($user->id != $book->user_id){
-        //     return response()->json(['error' => 'Not autorised'], 401);
-        // }
+        if (!$user = Auth::user()) {
+            return response()->json(['error' => 'Not authorised'], 401);
+        }
+
+        if ($user->id != $book->user_id) {
+            return response()->json(['error' => 'Not authorised'], 403);
+        }
 
         // UNSECURE
         // Missing Validation
         // Missing Authorization Check
-        $book->update($request->all());
+        // $book->update($request->all());
+
+        // SECURE
+        $validated = $request->validate([
+            'title' => 'sometimes|required|string|max:255',
+            'author' => 'sometimes|required|string|max:255',
+            'description' => 'nullable|string|max:2000',
+        ]);
+
+        $book->update($validated);
 
         return response()->json([
             'data' => $book,
@@ -138,15 +160,20 @@ class BookController extends Controller
         if (!$book) {
             return response()->json(['error' => 'Book not found'], 404);
         }
+
         // SECURE
-        // if(!$user = Auth::user()){
-        //     return response()->json(['error' => 'Not autorised'], 401);
-        // }
-        // if($user->id != $book->user_id){
-        //     return response()->json(['error' => 'Not autorised'], 401);
-        // }
+        if (!$user = Auth::user()) {
+            return response()->json(['error' => 'Not authorised'], 401);
+        }
+
+        if ($user->id != $book->user_id) {
+            return response()->json(['error' => 'Not authorised'], 403);
+        }
 
         // UNSECURE
+        // $book->delete();
+
+        // SECURE
         $book->delete();
 
         return response()->json([
